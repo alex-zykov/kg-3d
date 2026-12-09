@@ -1,0 +1,10 @@
+{
+  "name": "kg-3d-monorepo",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "dev": "pnpm --filter sample dev"
+  }
+}
