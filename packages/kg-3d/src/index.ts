@@ -20,6 +20,7 @@ export type {
   Edge,
   GraphData,
   NodeTypeDef,
+  EdgeMarkerShape,
   EdgeTypeDef,
   LevelsOptions,
   LevelsAutoOptions,

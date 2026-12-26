@@ -24,6 +24,7 @@ import {
   createDefaultEdgeObject,
   createDefaultNodeObject,
   createDefaultShell,
+  findEdgeMarker,
   updateEdgeEndpoints,
 } from './render/defaults';
 import { disposeObject3D } from './render/dispose';
@@ -547,7 +548,10 @@ export class KnowledgeGraph<
     } else {
       const typeDef =
         this.options.edgeTypes?.[edge.type] ?? DEFAULT_EDGE_TYPE;
-      object = createDefaultEdgeObject(edge, { typeDef });
+      object = createDefaultEdgeObject(edge, {
+        typeDef,
+        marker: this.options.getEdgeMarker?.(edge) ?? null,
+      });
     }
     this.edgesGroup.add(object);
     this.edgeEntries.set(edge.id, {
@@ -593,7 +597,14 @@ export class KnowledgeGraph<
       if (this.options.levelObject) {
         obj = this.options.levelObject(band.level);
       } else {
-        obj = createDefaultShell(band, this.shellOpacity * this.shellFade);
+        obj = createDefaultShell(
+          band,
+          this.shellOpacity * this.shellFade,
+          48,
+          levels.labels?.[band.level],
+          this.options.labelColor ?? 0xb0b0b0,
+          Math.max((this.options.labelSize ?? 0.9) * 1.25, 1.05),
+        );
       }
       this.shellsGroup.add(obj);
       this.shellObjects.set(band.level, obj);
@@ -681,24 +692,44 @@ export class KnowledgeGraph<
   private applyEdgeStyle(id: string): void {
     const entry = this.edgeEntries.get(id);
     if (!entry || entry.custom) return;
-    if (!(entry.object instanceof Line)) return;
-    const mat = entry.object.material as LineBasicMaterial;
     const highlightColor = new Color(this.options.highlightColor ?? 0xffffff);
     const dimOpacity = this.options.dimOpacity ?? 0.1;
     const typeDef =
       this.options.edgeTypes?.[entry.edge.type] ?? DEFAULT_EDGE_TYPE;
-    if (entry.highlighted) {
-      mat.color.copy(highlightColor);
-      mat.opacity = 1;
-      mat.transparent = true;
-    } else if (entry.dimmed) {
-      mat.color.set(typeDef.color);
-      mat.opacity = dimOpacity;
-      mat.transparent = true;
-    } else {
-      mat.color.set(typeDef.color);
-      mat.opacity = 0.85;
-      mat.transparent = true;
+    const line =
+      entry.object instanceof Line
+        ? entry.object
+        : (entry.object.children.find((child) => child instanceof Line) as
+            | Line
+            | undefined);
+    if (line) {
+      const mat = line.material as LineBasicMaterial;
+      if (entry.highlighted) {
+        mat.color.copy(highlightColor);
+        mat.opacity = 1;
+        mat.transparent = true;
+      } else if (entry.dimmed) {
+        mat.color.set(typeDef.color);
+        mat.opacity = dimOpacity;
+        mat.transparent = true;
+      } else {
+        mat.color.set(typeDef.color);
+        mat.opacity = 0.85;
+        mat.transparent = true;
+      }
+    }
+    const marker = findEdgeMarker(entry.object);
+    if (marker && marker.material instanceof MeshBasicMaterial) {
+      if (entry.highlighted) {
+        marker.material.color.copy(highlightColor);
+        marker.material.opacity = 1;
+      } else if (entry.dimmed) {
+        marker.material.color.set(typeDef.color);
+        marker.material.opacity = dimOpacity;
+      } else {
+        marker.material.color.set(typeDef.color);
+        marker.material.opacity = 0.95;
+      }
     }
   }
 
@@ -732,6 +763,11 @@ export class KnowledgeGraph<
   // ── Shell fade ────────────────────────────────────────────
 
   private onCameraMotion(moving: boolean): void {
+    if (this.options.levels?.fadeShellsOnMove === false) {
+      this.shellFade = 1;
+      this.shellFadeTarget = 1;
+      return;
+    }
     this.shellFadeTarget = moving ? 0 : 1;
     this.startAnimationLoop();
   }
@@ -762,6 +798,11 @@ export class KnowledgeGraph<
             mat.opacity = opacity;
           }
         }
+        if (child.userData.isShellLabel) {
+          const label = child as Object3D & { fillOpacity?: number; sync?: () => void };
+          label.fillOpacity = this.shellFade;
+          label.sync?.();
+        }
       });
     }
   }
@@ -778,12 +819,14 @@ export class KnowledgeGraph<
     const targets = [...this.nodesGroup.children, ...this.edgesGroup.children];
     const result = pick(e.clientX, e.clientY, rect, this.camera, targets);
     const nodeId = result?.nodeId ?? null;
+    const markerHit = !!result?.object.userData.isEdgeMarker;
     if (nodeId !== this.hoverNodeId) {
       this.hoverNodeId = nodeId;
       const node = nodeId ? this.store.getNode(nodeId) ?? null : null;
       this.events.emit('nodeHover', { node, event: e });
-      this.renderer.domElement.style.cursor = nodeId ? 'pointer' : 'default';
     }
+    this.renderer.domElement.style.cursor =
+      nodeId || markerHit ? 'pointer' : 'default';
   }
 
   private onPointerUp(e: PointerEvent): void {
@@ -836,6 +879,24 @@ export class KnowledgeGraph<
         this.tmpUp.set(0, -offset, 0).applyQuaternion(this.tmpQuat);
         child.position.copy(this.tmpUp);
       }
+    });
+
+    const camPos = this.camera.position;
+    this.shellsGroup.traverse((child) => {
+      if (!child.userData.isShellLabel || !child.parent) return;
+      child.parent.getWorldQuaternion(this.tmpQuat).invert().multiply(camQuat);
+      child.quaternion.copy(this.tmpQuat);
+      const radius = child.parent.userData.shellRadius;
+      if (typeof radius === 'number') {
+        this.tmpUp.copy(camPos).normalize().multiplyScalar(radius * 1.02);
+        child.position.copy(this.tmpUp);
+      }
+    });
+
+    this.edgesGroup.traverse((child) => {
+      if (!child.userData.isEdgeMarker || !child.parent) return;
+      child.parent.getWorldQuaternion(this.tmpQuat).invert().multiply(camQuat);
+      child.quaternion.copy(this.tmpQuat);
     });
   }
 

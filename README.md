@@ -96,6 +96,7 @@ interface Edge<M> { id: string; source: string; target: string; type: string; me
 | `labelColor`, `labelSize`, `showLabels` | grey, `0.9`, `true` | Default troika labels |
 | `nodeObject(node)` | none | Replace the default node object |
 | `edgeObject(edge)` | none | Replace the default edge line |
+| `getEdgeMarker(edge)` | none | Clickable shape at the edge midpoint: `circle`, `square`, `triangle` or `diamond` |
 | `levelObject(level)` | none | Replace the default shell mesh |
 | `onBeforeRender(renderer, scene, camera)` | none | Hook before each frame (e.g. post-processing from the app) |
 
@@ -108,7 +109,9 @@ interface Edge<M> { id: string; source: string; target: string; type: string; me
 | `thickness` | Band thickness. `0` puts nodes on the sphere surface |
 | `gap` | Minimum gap between adjacent bands |
 | `colors` | Optional per-level tint for default node objects. Overrides the `nodeTypes` colour. The library ships no palette |
-| `showShells` / `shellOpacity` | Translucent shell spheres. They fade out while the camera moves and fade back in at rest |
+| `showShells` / `shellOpacity` | Translucent shell spheres. By default they fade out while the camera moves and fade back in at rest |
+| `fadeShellsOnMove` | Set `false` to keep shells visible while the camera moves. Default `true` |
+| `labels` | Optional per-level shell captions (index = level) |
 | `auto` | Sizing of shells when `radii` is omitted (see below) |
 
 #### Automatic shell radii

@@ -61,11 +61,20 @@ export interface LevelsOptions {
   gap?: number;
   showShells?: boolean;
   shellOpacity?: number;
+  /**
+   * Fade shells out while the camera moves. Default true.
+   * Set false to keep shells visible during orbit / pan / zoom.
+   */
+  fadeShellsOnMove?: boolean;
   /** Per-level colour (index = level). Overrides node type colour for default visuals. */
   colors?: string[];
+  /** Per-level shell labels (index = level). Empty / omitted entries are skipped. */
+  labels?: string[];
   /** Analytic + grow loop settings when `radii` is omitted. */
   auto?: LevelsAutoOptions;
 }
+
+export type EdgeMarkerShape = 'circle' | 'square' | 'triangle' | 'diamond';
 
 export interface LevelStat {
   level: number;
@@ -117,6 +126,11 @@ export interface KnowledgeGraphOptions<
   showLabels?: boolean;
   nodeObject?: NodeObjectFn<NodeMeta>;
   edgeObject?: EdgeObjectFn<EdgeMeta>;
+  /**
+   * Optional clickable shape at the edge midpoint.
+   * Return null / undefined to leave the edge as a plain line.
+   */
+  getEdgeMarker?: (edge: Edge<EdgeMeta>) => EdgeMarkerShape | null | undefined;
   levelObject?: LevelObjectFn;
   onBeforeRender?: (renderer: WebGLRenderer, scene: Scene, camera: Camera) => void;
 }

@@ -71,6 +71,7 @@ export function GraphView({
         gap: 4,
         showShells: true,
         shellOpacity: 0.05,
+        labels: ['Core', 'People', 'Projects', 'Skills'],
       },
     });
 
